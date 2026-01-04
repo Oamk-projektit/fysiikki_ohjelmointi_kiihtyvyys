@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import pathlib
+from io import BytesIO
 
 import plotly.graph_objects as go
 import streamlit as st
+
+import requests
 
 try:
     # Local, multi-file project layout
@@ -347,12 +350,30 @@ def main() -> None:
         excel_file = None
         accel_csv = None
         location_csv = None
+        excel_url = ""
+        accel_url = ""
+        location_url = ""
 
         if mode.startswith("Excel"):
             excel_file = st.file_uploader("Phyphox export (.xls/.xlsx)", type=["xls", "xlsx"])  # type: ignore
+            excel_url = st.text_input(
+                "...tai GitHub RAW -URL (xls/xlsx)",
+                value="",
+                help="Esim. https://raw.githubusercontent.com/<user>/<repo>/<branch>/data/raw/Data%20from%20phyphox.xls",
+            ).strip()
         else:
             accel_csv = st.file_uploader("Accelerometer/Linear Acceleration CSV", type=["csv"])  # type: ignore
             location_csv = st.file_uploader("Location CSV", type=["csv"])  # type: ignore
+            accel_url = st.text_input(
+                "...tai Accelerometer CSV GitHub RAW -URL",
+                value="",
+                help="Esim. https://raw.githubusercontent.com/<user>/<repo>/<branch>/data/raw/Accelerometer.csv",
+            ).strip()
+            location_url = st.text_input(
+                "...tai Location CSV GitHub RAW -URL",
+                value="",
+                help="Esim. https://raw.githubusercontent.com/<user>/<repo>/<branch>/data/raw/Location.csv",
+            ).strip()
 
         st.header("Mittauskuvat (valinnainen)")
         images = st.file_uploader("PNG-kuvat", type=["png"], accept_multiple_files=True)  # type: ignore
@@ -407,6 +428,12 @@ def main() -> None:
             if auto_msg:
                 st.sidebar.success(auto_msg)
             return auto_data
+        if excel_url:
+            resp = requests.get(excel_url, timeout=30)
+            resp.raise_for_status()
+            return load_phyphox_excel(BytesIO(resp.content))
+        if accel_url and location_url:
+            return load_phyphox_csv_pair(accel_url, location_url)
         if excel_file is not None:
             return load_phyphox_excel(excel_file)
         if accel_csv is not None and location_csv is not None:
